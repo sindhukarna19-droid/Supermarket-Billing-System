@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuperBilling | Supermarket Billing</title>
+<style>
+:root{--navy:#172554;--blue:#2563eb;--bg:#f3f6fb;--line:#e5eaf2;--green:#15803d}
+*{box-sizing:border-box}body{margin:0;font:15px Arial,sans-serif;background:var(--bg);color:#172033}
+header{background:var(--navy);color:white;padding:20px max(20px,calc((100% - 1150px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:23px;margin:0}header small{opacity:.8}.wrap{max-width:1150px;margin:24px auto;padding:0 16px}
+nav{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}button{border:0;border-radius:8px;padding:10px 15px;cursor:pointer;font-weight:600;background:#e5eaf3;color:#243047}button.active,.primary{background:var(--blue);color:white}.danger{background:#fee2e2;color:#991b1b}.muted{color:#64748b}
+.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:18px;box-shadow:0 2px 8px #1e293b08}
+h2{font-size:18px;margin:0 0 14px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+input{padding:10px;border:1px solid #cbd5e1;border-radius:8px;width:100%;min-width:0;margin:4px 0 10px}label{font-size:13px;color:#475569}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:#64748b;font-size:12px;text-transform:uppercase}td button{padding:6px 9px}
+.scroll{overflow:auto}.totals{display:grid;gap:9px;margin-top:14px}.totalrow{display:flex;justify-content:space-between}.grand{font-size:20px;font-weight:bold;border-top:1px solid var(--line);padding-top:12px}
+.fields{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.hidden{display:none}.stocklow{color:#b91c1c;font-weight:bold}.notice{padding:10px;background:#eff6ff;border-radius:8px;color:#1e40af;margin-bottom:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.wrap{margin:14px auto}.panel{padding:13px}}
+@media print{header,nav,.no-print{display:none!important}body{background:white}.wrap{margin:0;max-width:none}.panel{box-shadow:none;border:0}.grid{display:block}}
+</style></head>
+<body>
+<header><div><h1>🛒 SuperBilling</h1><small>Supermarket Billing & Inventory System</small></div><div id="today"></div></header>
+<main class="wrap">
+<nav class="no-print"><button class="active" data-tab="billing">Billing</button><button data-tab="inventory">Inventory</button><button data-tab="sales">Sales Report</button></nav>
+<section id="billing">
+<div class="grid">
+<div class="panel"><h2>Products</h2><input id="search" placeholder="Search product name or code..."><div class="scroll"><table><thead><tr><th>Code</th><th>Product</th><th>Price</th><th>Stock</th><th>GST</th><th></th></tr></thead><tbody id="products"></tbody></table></div></div>
+<div class="panel"><h2>Customer & Cart</h2><label>Customer name</label><input id="customer" placeholder="Walk-in customer"><div class="scroll"><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th><th></th></tr></thead><tbody id="cart"></tbody></table></div>
+<div class="totals"><div class="totalrow"><span>Subtotal</span><b id="subtotal">₹0.00</b></div><div class="totalrow"><span>Discount (10% on ₹1,000+)</span><b id="discount">₹0.00</b></div><div class="totalrow"><span>GST</span><b id="gst">₹0.00</b></div><div class="totalrow grand"><span>Grand Total</span><span id="grand">₹0.00</span></div></div>
+<div class="no-print" style="display:flex;gap:8px;margin-top:16px"><button onclick="clearCart()">Clear</button><button class="primary" style="flex:1" onclick="checkout()">Checkout & Print</button></div>
+</div></div></section>
+<section id="inventory" class="hidden"><div class="panel"><h2>Inventory Management</h2><div class="fields"><div><label>Product code</label><input id="code" placeholder="P013"></div><div><label>Product name</label><input id="name" placeholder="Product name"></div><div><label>Price (₹)</label><input id="price" type="number" min="0" step=".01"></div><div><label>Stock quantity</label><input id="stock" type="number" min="0"></div><div><label>GST (%)</label><input id="tax" type="number" min="0" step=".1" value="5"></div></div><button class="primary" onclick="saveProduct()">Add / Update Product</button> <button onclick="resetForm()">Clear</button></div><div class="panel scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Price</th><th>Stock</th><th>GST</th><th>Action</th></tr></thead><tbody id="inventoryRows"></tbody></table></div></section>
+<section id="sales" class="hidden"><div class="panel"><h2>Sales Report</h2><div class="fields"><div class="panel"><span class="muted">Today's revenue</span><h2 id="todayRevenue">₹0.00</h2></div><div class="panel"><span class="muted">All-time revenue</span><h2 id="allRevenue">₹0.00</h2></div></div><div class="scroll"><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Items</th><th>Total</th></tr></thead><tbody id="salesRows"></tbody></table></div></div></section>
+</main>
+<script>
+const initial=[["P001","Rice",95,40,5],["P002","Wheat Flour",230,25,5],["P003","Sugar",48,60,5],["P004","Cooking Oil",150,30,5],["P005","Milk",32,50,5],["P006","Bread",40,35,5],["P007","Eggs",7,120,0],["P008","Tea Powder",180,20,5],["P009","Coffee",220,18,5],["P010","Soap",35,45,18],["P011","Shampoo",120,15,18],["P012","Biscuits",20,70,5]];
+let products=JSON.parse(localStorage.getItem("sb_products")||"null")||initial.map(([code,name,price,stock,gst])=>({code,name,price,stock,gst}));
+let sales=JSON.parse(localStorage.getItem("sb_sales")||"[]"),cart=[];
+const money=n=>"₹"+Number(n).toFixed(2),save=()=>{localStorage.setItem("sb_products",JSON.stringify(products));localStorage.setItem("sb_sales",JSON.stringify(sales))};
+document.getElementById("today").textContent=new Date().toLocaleDateString("en-IN",{dateStyle:"medium"});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));["billing","inventory","sales"].forEach(id=>document.getElementById(id).classList.toggle("hidden",id!==b.dataset.tab));render()});
+document.getElementById("search").oninput=renderProducts;
+function renderProducts(){let q=document.getElementById("search").value.toLowerCase();document.getElementById("products").innerHTML=products.filter(p=>(p.name+p.code).toLowerCase().includes(q)).map(p=>`<tr><td>${p.code}</td><td>${p.name}</td><td>${money(p.price)}</td><td class="${p.stock<=5?'stocklow':''}">${p.stock}</td><td>${p.gst}%</td><td><button class="primary" onclick="add('${p.code}')">Add</button></td></tr>`).join("")}
+function add(code){let p=products.find(x=>x.code===code),item=cart.find(x=>x.code===code);if((item?.qty||0)>=p.stock)return alert("Not enough stock");if(item)item.qty++;else cart.push({code,qty:1});renderCart()}
+function changeQty(code,delta){let i=cart.find(x=>x.code===code),p=products.find(x=>x.code===code);i.qty+=delta;if(i.qty<=0)cart=cart.filter(x=>x!==i);else if(i.qty>p.stock){i.qty--;alert("Not enough stock")}renderCart()}
+function calc(){let sub=cart.reduce((s,i)=>s+products.find(p=>p.code===i.code).price*i.qty,0),disc=sub>=1000?sub*.1:0,gst=cart.reduce((s,i)=>{let p=products.find(x=>x.code===i.code);return s+(p.price*i.qty*(1-disc/(sub||1))*p.gst/100)},0);return{sub,disc,gst,total:sub-disc+gst}}
+function renderCart(){document.getElementById("cart").innerHTML=cart.map(i=>{let p=products.find(x=>x.code===i.code);return `<tr><td>${p.name}</td><td><button onclick="changeQty('${i.code}',-1)">−</button> ${i.qty} <button onclick="changeQty('${i.code}',1)">+</button></td><td>${money(p.price*i.qty)}</td><td><button class="danger" onclick="changeQty('${i.code}',-${i.qty})">×</button></td></tr>`}).join("");let t=calc();subtotal.textContent=money(t.sub);discount.textContent=money(t.disc);gst.textContent=money(t.gst);grand.textContent=money(t.total)}
+function clearCart(){cart=[];renderCart()}
+function checkout(){if(!cart.length)return alert("Add products to the cart first");let t=calc(),invoice="INV-"+String(sales.length+1).padStart(4,"0"),customer=document.getElementById("customer").value.trim()||"Walk-in customer",items=cart.map(i=>{let p=products.find(x=>x.code===i.code);p.stock-=i.qty;return {name:p.name,qty:i.qty,price:p.price}});let sale={invoice,date:new Date().toISOString(),customer,items,total:t.total};sales.unshift(sale);save();let receipt=`SUPERBILLING\\nSUPERMARKET INVOICE\\n${invoice}\\nDate: ${new Date().toLocaleString()}\\nCustomer: ${customer}\\n\\n${items.map(i=>`${i.name} x ${i.qty}   ${money(i.price*i.qty)}`).join("\\n")}\\n\\nSubtotal: ${money(t.sub)}\\nDiscount: ${money(t.disc)}\\nGST: ${money(t.gst)}\\nTOTAL: ${money(t.total)}\\n\\nThank you!`;document.body.dataset.receipt=receipt;let w=window.open("","_blank");if(w){w.document.write(`<pre style="font:16px monospace;white-space:pre-wrap">${receipt}</pre><script>window.print()<\/script>`);w.document.close()}cart=[];render()}
+function saveProduct(){let code=document.getElementById("code").value.trim().toUpperCase(),name=document.getElementById("name").value.trim(),price=+document.getElementById("price").value,stock=+document.getElementById("stock").value,gst=+document.getElementById("tax").value;if(!code||!name||price<0||!Number.isFinite(price)||stock<0)return alert("Enter valid product details");let p=products.find(x=>x.code===code);if(p)Object.assign(p,{name,price,stock,gst});else products.push({code,name,price,stock,gst});save();resetForm();render()}
+function edit(code){let p=products.find(x=>x.code===code);["code","name","price","stock","tax"].forEach((id,i)=>document.getElementById(id).value=[p.code,p.name,p.price,p.stock,p.gst][i])}
+function removeProduct(code){if(confirm("Delete this product?")){products=products.filter(p=>p.code!==code);save();render()}}
+function resetForm(){["code","name","price","stock"].forEach(id=>document.getElementById(id).value="");document.getElementById("tax").value=5}
+function renderInventory(){inventoryRows.innerHTML=products.map(p=>`<tr><td>${p.code}</td><td>${p.name}</td><td>${money(p.price)}</td><td>${p.stock}</td><td>${p.gst}%</td><td><button onclick="edit('${p.code}')">Edit</button> <button class="danger" onclick="removeProduct('${p.code}')">Delete</button></td></tr>`).join("")}
+function renderSales(){let today=new Date().toDateString();todayRevenue.textContent=money(sales.filter(s=>new Date(s.date).toDateString()===today).reduce((a,s)=>a+s.total,0));allRevenue.textContent=money(sales.reduce((a,s)=>a+s.total,0));salesRows.innerHTML=sales.map(s=>`<tr><td>${s.invoice}</td><td>${new Date(s.date).toLocaleString()}</td><td>${s.customer}</td><td>${s.items.map(i=>i.name+" × "+i.qty).join(", ")}</td><td>${money(s.total)}</td></tr>`).join("")}
+function render(){renderProducts();renderCart();renderInventory();renderSales()}render();
+</script></body></html>
